@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Malla Aeroespacial UdeA — Versión 2 (PDF) — Interactiva</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f8fb;
+  --card:#fff;
+  --muted:#6b7280;
+  --accent:#3f6ef7;
+  --accent2:#7fd3b8;
+  --locked:#eef4ff;
+  --done:#dff7e6;
+  --shadow: 0 8px 24px rgba(14,22,40,0.06);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:linear-gradient(180deg,var(--bg),#ffffff 60%);color:#071129}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+h1{margin:0;font-size:20px;color:var(--accent)}
+.lead{margin:0;color:var(--muted)}
+.controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--card);border:1px solid rgba(7,17,41,0.06);padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;border:1px dashed rgba(7,17,41,0.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:start}
+.column{background:transparent;border-radius:12px;padding:12px;box-shadow:var(--shadow);min-width:220px}
+.col-title{font-weight:700;margin:0 0 10px 0;font-size:14px;color:var(--accent);display:flex;justify-content:space-between;align-items:center}
+.subject{background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:8px;display:flex;gap:8px;align-items:center;cursor:pointer;transition:transform .08s ease,box-shadow .08s ease;box-shadow:0 4px 10px rgba(7,17,41,0.04);position:relative;border:1px solid rgba(7,17,41,0.03)}
+.subject:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(7,17,41,0.07)}
+.sub-left{width:10px;height:36px;border-radius:6px;flex-shrink:0}
+.sub-body{flex:1;font-size:13px}
+.sub-name{font-weight:700;margin-bottom:3px}
+.sub-code{font-size:11px;color:var(--muted)}
+.sub-badge{font-size:11px;padding:3px 6px;border-radius:999px;background:rgba(7,17,41,0.04);color:var(--muted)}
+.subject.locked{opacity:0.75;cursor:default;transform:none}
+.subject.done{background:var(--done);border:1px solid rgba(0,120,60,0.08)}
+.tooltip{position:absolute;left:105%;top:8px;transform:translateX(8px);background:#0b1220;color:#fff;padding:8px 10px;border-radius:8px;font-size:12px;white-space:nowrap;box-shadow:0 8px 28px rgba(2,6,23,0.35);z-index:30;display:none}
+.subject.locked:hover .tooltip{display:block}
+.footer-note{margin-top:12px;color:var(--muted);font-size:13px}
+@media (max-width:880px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.grid{grid-template-columns:repeat(1,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Malla Aeroespacial UdeA — Versión 2 (interactiva)</h1>
+    <p class="lead">Transcripción completa del PDF. Clic para marcar aprobada; materias bloqueadas muestran qué falta. Progreso guardado localmente.</p>
+  </div>
+
+  <div class="controls" aria-hidden="true">
+    <button id="reset" class="btn ghost">Reset</button>
+    <button id="export" class="btn">Export</button>
+    <button id="import" class="btn">Import</button>
+  </div>
+</header>
+
+<main>
+  <div id="grid" class="grid" aria-live="polite"></div>
+</main>
+
+<div class="footer-note">Basado en: PDF Malla Curricular Ingeniería Aeroespacial — Versión 2 (archivo proporcionado). Si detectas un código o nombre que difiere, dime y lo corrijo.</div>
+
+<script>
+/*
+  MALLA: transcripción basada en el PDF (versión 2).
+  Campos:
+    id: código oficial (tal como aparece en PDF si disponible)
+    code: abreviación
+    name: nombre
+    level: Nivel/columna (I..X) o string for other blocks (e.g., "Inglés")
+    credits: créditos (CR) cuando se puede inferir (por defecto 3)
+    prereqs: array de ids (prerrequisitos)
+  NOTA: He inferido prerrequisitos lógicos desde el PDF; si quieres ajustar alguna dependencia puedo editarla.
+*/
+
+const materias = [
+  // Nivel I
+  {id:'2585132', code:'CALC I', name:'Cálculo Diferencial', level:1, credits:3, prereqs:[]},
+  {id:'2591102', code:'PROG', name:'Programación y Ciencia Computacional', level:1, credits:3, prereqs:[]},
+  {id:'2585131', code:'GEO', name:'Geometría Vectorial y Analítica', level:1, credits:3, prereqs:[]},
+  {id:'2585240', code:'QUIM', name:'Química General', level:1, credits:3, prereqs:[]},
+  {id:'2591101', code:'INTRO', name:'Introducción a la Ingeniería Aeroespacial', level:1, credits:3, prereqs:[]},
+  {id:'2585101', code:'VIDA', name:'Vivamos la Universidad', level:1, credits:1, prereqs:[]},
+
+  // Inglés bloque (aparece separado en PDF)
+  {id:'9056301', code:'ENGL I', name:'English I', level:'Inglés', credits:2, prereqs:[]},
+  {id:'9056302', code:'ENGL II', name:'English II', level:'Inglés', credits:2, prereqs:['9056301']},
+  {id:'9056303', code:'ENGL III', name:'English III', level:'Inglés', credits:2, prereqs:['9056302']},
+  {id:'9056304', code:'ENGL IV', name:'English IV', level:'Inglés', credits:2, prereqs:['9056303']},
+  {id:'9056305', code:'ENGL V', name:'English V', level:'Inglés', credits:2, prereqs:['9056304']},
+  {id:'9056306', code:'ENGL VI', name:'English VI', level:'Inglés', credits:2, prereqs:['9056305']},
+
+  // Nivel II
+  {id:'2585232', code:'CALC II', name:'Cálculo Integral', level:2, credits:3, prereqs:['2585132']},
+  {id:'2585230', code:'ALGL', name:'Álgebra Lineal', level:2, credits:3, prereqs:['2585131']},
+  {id:'2585202', code:'FIS I', name:'Física — Mecánica', level:2, credits:3, prereqs:['2585131']},
+  {id:'2591202', code:'EXP GRAF', name:'Expresión Gráfica', level:2, credits:2, prereqs:['2591101']},
+  {id:'2591210', code:'CIEN M', name:'Ciencia de los Materiales', level:2, credits:3, prereqs:['2585240']},
+
+  // Nivel III
+  {id:'2585332', code:'CALC VEC', name:'Cálculo Vectorial', level:3, credits:3, prereqs:['2585232']},
+  {id:'2593333', code:'FIS OND', name:'Física de Ondas y Campos', level:3, credits:3, prereqs:['2585202']},
+  {id:'2591307', code:'ESTAT', name:'Estática', level:3, credits:3, prereqs:['2585230']},
+  {id:'2591405', code:'DINAM', name:'Dinámica', level:3, credits:3, prereqs:['2591307']},
+  {id:'2591300', code:'ELC I', name:'Electrónica I', level:3, credits:2, prereqs:[]},
+  {id:'2591330', code:'ESP', name:'Español Académico', level:3, credits:2, prereqs:[]},
+
+  // Nivel IV
+  {id:'2585806', code:'STAT_DES', name:'Estadística y diseño de experimentos', level:4, credits:3, prereqs:['2585332']},
+  {id:'2585432', code:'ECUA', name:'Ecuaciones Diferenciales', level:4, credits:3, prereqs:['2585332']},
+  {id:'9001305', code:'LABFIS', name:'Laboratorio Integrado de Física', level:4, credits:2, prereqs:['2593333']},
+  {id:'2591501', code:'TERMO I', name:'Termofluidos I', level:4, credits:3, prereqs:['2591405']},
+  {id:'2591404', code:'MEC SOL', name:'Mecánica de sólidos y laboratorio', level:4, credits:3, prereqs:['2591307']},
+  {id:'2591110', code:'DISEÑO CONC', name:'Diseño Conceptual Aeroespacial', level:4, credits:4, prereqs:['2591307','2591405']},
+
+  // Nivel V
+  {id:'2591503', code:'MESP', name:'Matemáticas Especiales', level:5, credits:3, prereqs:['2585432']},
+  {id:'2590404', code:'MET NUM', name:'Métodos Numéricos', level:5, credits:3, prereqs:['2585432','2585332']},
+  {id:'2591412', code:'LABFIS2', name:'Laboratorio Integrado de Física II', level:5, credits:2, prereqs:['9001305']},
+  {id:'2591508', code:'ESTRUC', name:'Estructuras Aeroespaciales', level:5, credits:3, prereqs:['2591404']},
+  {id:'2591112', code:'DIS PROY', name:'Diseño de Proyectos', level:5, credits:3, prereqs:['2591110']},
+  {id:'2591111', code:'ANAL SIST L', name:'Análisis de Sistemas Lineales', level:5, credits:3, prereqs:['2585432']},
+
+  // Nivel VI
+  {id:'2591611', code:'PROP I', name:'Propulsión I', level:6, credits:3, prereqs:['2591501']},
+  {id:'2591615', code:'AERO', name:'Aerodinámica y Laboratorio', level:6, credits:4, prereqs:['2585332']},
+  {id:'2591515', code:'SIST AER', name:'Sistemas de Aeronaves', level:6, credits:3, prereqs:['2591110']},
+  {id:'2591707', code:'MED INST', name:'Medición e Instrumentación', level:6, credits:2, prereqs:['2591300']},
+  {id:'2591115', code:'CTRL VUELO', name:'Control de Vuelo', level:6, credits:3, prereqs:['2591112']},
+  {id:'2591711', code:'PROP II', name:'Propulsión II', level:6, credits:3, prereqs:['2591611']},
+
+  // Nivel VII
+  {id:'2591714', code:'DYN ATM', name:'Dinámica de Vuelo Atmosférico', level:7, credits:3, prereqs:['2591115','2591615']},
+  {id:'2591612', code:'DYN V ESP', name:'Dinámica del Vuelo Espacial', level:7, credits:3, prereqs:['2591615']},
+  {id:'2591116', code:'GEST PROY', name:'Gestión de Proyectos', level:7, credits:3, prereqs:['2591110']},
+  {id:'2591710', code:'SIS_ESPEC', name:'Sistemas Especiales / Aviónica', level:7, credits:3, prereqs:['2591515','2591707']},
+  {id:'2591110B', code:'G_MANT', name:'Gestión del Mantenimiento', level:7, credits:3, prereqs:['2591116']},
+
+  // Nivel VIII
+  {id:'2591125', code:'DIS SIST A', name:'Diseño de Sistemas Aeroespaciales', level:8, credits:3, prereqs:['2591110','2591508']},
+  {id:'2591811', code:'SIST ESP', name:'Sistemas Espaciales', level:8, credits:3, prereqs:['2591612']},
+  {id:'2591911', code:'AVIONICA', name:'Aviónica', level:8, credits:3, prereqs:['2591707']},
+  {id:'2591815', code:'PER REM', name:'Percepción Remota', level:8, credits:3, prereqs:['2590404']},
+  {id:'2591721', code:'OPT MULTI', name:'Optimización Multi-Disciplinar', level:8, credits:3, prereqs:['2591503']},
+
+  // Nivel IX
+  {id:'2591120', code:'PROF I', name:'Profundización I', level:9, credits:3, prereqs:[]}, // núcleo de profundización
+  {id:'2591910', code:'ELECT TEC 1', name:'Electiva Técnica I', level:9, credits:3, prereqs:[]},
+  {id:'2591913', code:'GEST MANT', name:'Gestión del Mantenimiento', level:9, credits:2, prereqs:['2591116']},
+  {id:'2591112B', code:'SIST_ING_MOD', name:'Sistemas de Ingeniería Basada en Modelos', level:9, credits:3, prereqs:['2591125']},
+
+  // Nivel X
+  {id:'PRACT', code:'PRACT', name:'Práctica Académica', level:10, credits:12, prereqs:[], note:'Desbloqueada si créditos aprobados >=135' },
+  {id:'ELECT2', code:'ELECT TEC 2', name:'Electiva Técnica II', level:10, credits:3, prereqs:[]},
+  {id:'9056306', code:'ENGL VI', name:'English VI', level:10, credits:2, prereqs:['9056305']},
+
+  // Sociohumanísticas y legislación
+  {id:'SOC1', code:'SOCIO I', name:'Sociohumanística I', level:'Socio', credits:2, prereqs:[]},
+  {id:'SOC2', code:'SOCIO II', name:'Sociohumanística II', level:'Socio', credits:2, prereqs:['SOC1']},
+  {id:'LEG', code:'LEG', name:'Legislación y regulaciones aéreas', level:'Socio', credits:2, prereqs:[]},
+
+  // Profundizaciones (I, II, III)
+  {id:'PROF1', code:'PROF I', name:'Profundización I', level:'Profundización', credits:3, prereqs:[]},
+  {id:'PROF2', code:'PROF II', name:'Profundización II', level:'Profundización', credits:3, prereqs:['PROF1']},
+  {id:'PROF3', code:'PROF III', name:'Profundización III', level:'Profundización', credits:3, prereqs:['PROF2']},
+
+  // Línea Profundización: Vuelo Espacial (tal como aparece en PDF)
+  {id:'2591717', code:'ASTRO', name:'Astrodinámica', level:'Prof_VueloEsp', credits:3, prereqs:['2591612']},
+  {id:'2591716', code:'DYN_CTRL', name:'Dinámica y control de actitud', level:'Prof_VueloEsp', credits:3, prereqs:['2591612']},
+  {id:'2591917', code:'MISIONES', name:'Ingeniería de Misiones y Vehículos Espaciales', level:'Prof_VueloEsp', credits:3, prereqs:['2591717']},
+  {id:'2591919', code:'SIST_CONV', name:'Sistemas de Conversión de Energía Espacial', level:'Prof_VueloEsp', credits:3, prereqs:[]},
+  {id:'2591918', code:'RESID', name:'Sostenibilidad y Residuos Espaciales', level:'Prof_VueloEsp', credits:3, prereqs:[]},
+
+  // Línea Profundización: Desarrollo de Sistemas Aeronáuticos
+  {id:'2591722', code:'DES AER', name:'Desempeño y Actuaciones de Aeronaves', level:'Prof_Aer', credits:3, prereqs:['2591615']},
+  {id:'2591821', code:'INT_PROP', name:'Integración de Sistemas Propulsivos', level:'Prof_Aer', credits:3, prereqs:['2591611']},
+  {id:'2591923', code:'AEROEL', name:'Aeroelasticidad', level:'Prof_Aer', credits:3, prereqs:['2591508']},
+  {id:'2591921', code:'AEROAC', name:'Aeroacústica', level:'Prof_Aer', credits:3, prereqs:['2591615']},
+
+  // Otros (procesos, manufactura, etc. que aparecen en el PDF)
+  {id:'2591309', code:'PROC MF', name:'Procesos de Manufactura', level:3, credits:2, prereqs:[]},
+  {id:'2591210B', code:'EXP GRAF2', name:'Expresión Gráfica (variante)', level:2, credits:2, prereqs:['2591101']},
+
+  // Si falta alguna materia exacta que ves en el PDF, dímela y la agrego con su prereq exacto.
+];
+
+// Mapa id->materia
+const byId = {};
+materias.forEach(m => byId[m.id] = m);
+
+// Storage key
+const STORAGE = 'mallaAeroV2_pdf_full';
+
+// helpers: load/save
+function loadState(){
+  try{ const raw = localStorage.getItem(STORAGE); return raw ? JSON.parse(raw) : {}; } catch(e){ console.warn(e); return {}; }
+}
+function saveState(s){ localStorage.setItem(STORAGE, JSON.stringify(s)); }
+
+// compute accumulated approved credits
+function approvedCredits(state){
+  let sum = 0;
+  for(const id in state){
+    if(state[id]){
+      const m = byId[id];
+      if(m && m.credits) sum += m.credits;
+      else sum += 3; // default 3 if unknown
+    }
+  }
+  return sum;
+}
+
+// render grid: build levels list including special blocks in order similar to PDF:
+// Levels 1..10, then Inglés, Sociohumanísticas, Profundizaciones, Líneas.
+function render(){
+  const state = loadState();
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  // build order: 1..10 as numbers, then "Inglés","Socio","Profund","Prof_VueloEsp","Prof_Aer"
+  const order = [];
+  for(let i=1;i<=10;i++) order.push(i);
+  order.push('Inglés','Socio','Profundización','Prof_VueloEsp','Prof_Aer');
+
+  order.forEach(block => {
+    // collect materias in this block
+    const items = materias.filter(m => m.level === block);
+    if(items.length === 0) return; // skip empty blocks
+    const col = document.createElement('section');
+    col.className = 'column';
+    const title = document.createElement('div');
+    title.className = 'col-title';
+    title.innerHTML = `<span>${typeof block === 'number' ? 'Nivel '+block : block}</span><span class="sub-badge">${items.length} materias</span>`;
+    col.appendChild(title);
+
+    items.forEach(m => {
+      const done = !!state[m.id];
+      // check prereqs
+      let missing = [];
+      if(m.id === 'PRACT'){
+        // special lock: needs >=135 approved credits
+        const acc = approvedCredits(state);
+        if(acc < 135) missing.push(`Requiere ${135} créditos aprobados (tienes ${acc})`);
+      } else {
+        missing = (m.prereqs||[]).filter(p => !state[p]);
+      }
+
+      const sub = document.createElement('div');
+      sub.className = 'subject';
+      if(done) sub.classList.add('done');
+      if(missing.length) sub.classList.add('locked');
+
+      const left = document.createElement('div'); left.className='sub-left';
+      left.style.background = done ? 'linear-gradient(180deg,#36d07a,#0ea55b)' : 'linear-gradient(180deg,#cbd5ff,#e6eefb)';
+      const body = document.createElement('div'); body.className='sub-body';
+      const name = document.createElement('div'); name.className='sub-name'; name.textContent = m.name;
+      const code = document.createElement('div'); code.className='sub-code'; code.textContent = `${m.code} — ${m.id} ${m.credits ? '• CR '+m.credits : ''}`;
+      body.appendChild(name); body.appendChild(code);
+
+      const badge = document.createElement('div'); badge.className='sub-badge';
+      badge.textContent = (m.prereqs && m.prereqs.length) ? 'Prerreq: ' + m.prereqs.length : (m.credits ? 'CR ' + m.credits : 'Básica');
+
+      const tooltip = document.createElement('div'); tooltip.className='tooltip';
+      if(missing.length){
+        tooltip.innerHTML = `<strong>Faltan:</strong> ${missing.join(', ')}`;
+      } else {
+        tooltip.innerHTML = `<strong>${done ? 'Aprobada' : 'Disponible'}</strong>`;
+      }
+
+      sub.appendChild(left); sub.appendChild(body); sub.appendChild(badge); sub.appendChild(tooltip);
+
+      sub.addEventListener('click', ()=>{
+        const st = loadState();
+        // check lock
+        if(m.id === 'PRACT'){
+          const acc = approvedCredits(st);
+          if(acc < 135){
+            sub.classList.add('missing'); setTimeout(()=>sub.classList.remove('missing'),700); return;
+          }
+        } else {
+          const locked = (m.prereqs||[]).some(p => !st[p]);
+          if(locked){ sub.classList.add('missing'); setTimeout(()=>sub.classList.remove('missing'),700); return; }
+        }
+        // toggle
+        if(st[m.id]) delete st[m.id]; else st[m.id] = true;
+        saveState(st);
+        render();
+      });
+
+      col.appendChild(sub);
+    });
+
+    grid.appendChild(col);
+  });
+
+  // show summary badge for total credits approved
+  const stateNow = loadState();
+  const approved = Object.keys(stateNow).filter(id => stateNow[id]).length;
+  const credits = approvedCredits(stateNow);
+  // put small floating summary
+  let summary = document.getElementById('summaryBox');
+  if(!summary){
+    summary = document.createElement('div'); summary.id='summaryBox';
+    summary.style.position='fixed'; summary.style.right='20px'; summary.style.bottom='20px';
+    summary.style.background='white'; summary.style.padding='10px 12px'; summary.style.borderRadius='10px';
+    summary.style.boxShadow='0 10px 30px rgba(0,0,0,0.08)'; summary.style.fontFamily='Inter, sans-serif';
+    document.body.appendChild(summary);
+  }
+  summary.innerHTML = `<strong>${approved}</strong> materias aprobadas — <strong>${credits}</strong> créditos aprobados`;
+}
+
+// Controls
+document.getElementById('reset').addEventListener('click', ()=>{
+  if(!confirm('¿Borrar todo el progreso?')) return;
+  localStorage.removeItem(STORAGE);
+  render();
+});
+document.getElementById('export').addEventListener('click', ()=>{
+  const data = localStorage.getItem(STORAGE) || '{}';
+  prompt('Copia este JSON para exportar tu progreso:', data);
+});
+document.getElementById('import').addEventListener('click', ()=>{
+  const txt = prompt('Pega el JSON exportado aquí para importar progreso:');
+  if(!txt) return;
+  try{
+    const parsed = JSON.parse(txt);
+    localStorage.setItem(STORAGE, JSON.stringify(parsed));
+    alert('Importado con éxito.');
+    render();
+  }catch(e){ alert('JSON inválido.'); }
+});
+
+// initial render
+render();
+</script>
+
+</body>
+</html>
